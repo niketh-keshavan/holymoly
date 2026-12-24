@@ -26,7 +26,9 @@ def test_finds_the_features_strongest_first(seed):
 
 def test_noise_alone_gives_almost_nothing():
     rng = np.random.default_rng(0)
-    count = sum(len(np.concatenate(holymoly.find(X, rng.normal(100, 5, X.size)))) for _ in range(50))
+    count = sum(
+        len(np.concatenate(holymoly.find(X, rng.normal(100, 5, X.size)))) for _ in range(50)
+    )
     assert count <= 1
 
 
@@ -95,6 +97,25 @@ def test_offsets_is_empty_without_a_hole_or_side_features():
     noise = np.random.default_rng(0).normal(100, 5, X.size)
     assert len(holymoly.offsets(X, noise)) == 0
     assert len(holymoly.offsets(X, noise - 50 * lorentzian(0, 2))) == 0
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_obvious_bump_of_any_shape_is_found(seed):
+    y = 1000 + 400 * np.exp(-(((X - 20) / 9) ** 4))  # flat topped, far from Lorentzian
+    y += 200 * np.exp(-(((X - 20) / 3) ** 2))
+    y += np.random.default_rng(seed).normal(0, 12, X.size)
+    assert holymoly.find(X, y).peaks == pytest.approx([20], abs=2)
+    assert len(holymoly.find(X, y, any_shape=False).peaks) == 0
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_gap_in_the_scan_is_not_a_feature(seed):
+    x = np.r_[np.arange(-20, -4.5, 0.5), np.arange(10, 35.5, 0.5)]
+    y = 1000 + 15 * x - 500 / (1 + ((x + 12) / 2) ** 2) + 300 / (1 + ((x - 25) / 3) ** 2)
+    y += np.random.default_rng(seed).normal(0, 8, x.size)
+    found = holymoly.find(x, y)
+    assert found.troughs == pytest.approx([-12], abs=1)
+    assert found.peaks == pytest.approx([25], abs=1)
 
 
 def test_order_of_samples_does_not_matter():

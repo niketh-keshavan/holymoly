@@ -1,14 +1,18 @@
 from typing import NamedTuple
 
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import least_squares
+from scipy.signal import find_peaks
 
 WINDOW = 2.5  # half size of the fit window, in widths
 SEPARATION = 2  # closest two reported features may be, in widths
 REACH = 3  # extent of a feature's flanks, in widths
 MAX_CHI2 = 2  # a fit this close to the noise is a Lorentzian
-MAX_MISFIT = 0.15  # so is one whose scatter is this small compared with its height
+MAX_MISFIT = 0.2  # so is one whose scatter is this small compared with its height
 STEP_RATIO = 0.6  # reject as an edge if a step leaves this fraction of the chi squared
+STRONG = 5  # a bump this many times the noise is kept whatever its shape
+SALIENT = 0.08  # if it also stands out by this fraction of the range of the data
 
 
 class Found(NamedTuple):
@@ -99,6 +103,30 @@ def _lorentzian(u):
     return 1 / (1 + u**2)
 
 
+def _segments(x):
+    """Splits sorted x into the slices that have no gap in them."""
+    gaps = np.flatnonzero(np.diff(x) > 3 * np.median(np.diff(x))) + 1
+    return [slice(a, b) for a, b in zip(np.r_[0, gaps], np.r_[gaps, len(x)])]
+
+
+def _prominent(x, y, noise, reach):
+    """Finds the bumps and dips that are obvious by eye, whatever their shape.
+
+    Yields (sign, position, prominence, width). Prominence is judged within `reach` of
+    the extremum, so noise on a plateau does not inherit the height of the plateau.
+    """
+    dx = np.median(np.diff(x))
+    segments = _segments(x)
+    smooth = [gaussian_filter1d(y[part], 1, mode="nearest") for part in segments]
+    floor = max(STRONG * noise, SALIENT * np.ptp(np.concatenate(smooth)))
+    for part, values in zip(segments, smooth):
+        for sign in (1, -1):
+            window = 2 * int(reach / dx) + 1
+            index, found = find_peaks(sign * values, prominence=floor, width=2, wlen=window)
+            for i, prominence, width in zip(index, found["prominences"], found["widths"]):
+                yield sign, x[part][i], prominence, width * dx
+
+
 def _fit(x, y, center, width, sign, noise, max_width):
     """Fits a Lorentzian on a straight line near a candidate.
 
@@ -124,8 +152,10 @@ def _fit(x, y, center, width, sign, noise, max_width):
     if step < STEP_RATIO * peak:
         return None
     position = center + offset
-    # A feature cut off by the end of the scan cannot be told from a baseline.
-    if min(offset - x[0], x[-1] - offset) < fitted_width:
+    # A feature cut off by the end of the scan, or by a gap in it, cannot be told
+    # from a baseline.
+    part = next((x[s] for s in _segments(x) if x[s][0] <= offset <= x[s][-1]), None)
+    if part is None or min(offset - part[0], part[-1] - offset) < fitted_width:
         return None
     return position, height
 
@@ -157,12 +187,13 @@ def _add_mirrors(found, center, low, high, tolerance):
             found.append((partner, size))
 
 
-def find(x, y, *, symmetric=False, threshold=5.0, max_features=20):
-    """Finds the x positions of Lorentzian peaks and troughs in a 1D spectrum.
+def find(x, y, *, symmetric=False, threshold=5.0, max_features=20, any_shape=True):
+    """Finds the x positions of peaks and troughs in a 1D spectrum.
 
     Every position is compared with Lorentzians of several widths on a straight local
     baseline. Each match is then fitted, and kept only if the data there really are
-    Lorentzian shaped. At most one is reported per neighbourhood, and the tallest come first.
+    Lorentzian shaped. At most one is reported per neighbourhood, and the tallest come first. With
+    `any_shape`, features that are obvious by eye are added after that test.
 
     Args:
         x: Sample positions, in any order, roughly evenly spaced.
@@ -172,6 +203,8 @@ def find(x, y, *, symmetric=False, threshold=5.0, max_features=20):
             searching, which brings out faint pairs. The center is found from the data.
         threshold: Smallest matched height over its uncertainty to report.
         max_features: Upper limit on peaks and troughs together.
+        any_shape: Also report bumps and dips that are obvious by eye without being
+            Lorentzian. This includes broad background structure.
 
     Returns:
         A `Found` of two arrays, `peaks` and `troughs`.
@@ -219,6 +252,18 @@ def find(x, y, *, symmetric=False, threshold=5.0, max_features=20):
         touches = distance < REACH * width + WINDOW * templates.width
         free &= ~touches | ((np.abs(without) >= threshold) & (without * snr > 0))
 
+    reach = 2 * widths[-1]
+    obvious = _prominent(x, y, noise, reach) if any_shape else []
+    for sign, position, size, width in sorted(obvious, key=lambda feature: -feature[2]):
+        if len(peaks) + len(troughs) >= max_features:
+            break
+        # The dip between two peaks stands out too, and the other way around.
+        flanks = [p for p, _ in (troughs if sign > 0 else peaks) if abs(p - position) < reach]
+        if flanks and min(flanks) < position < max(flanks):
+            continue
+        if all(abs(position - other) > max(width / 2, 4 * dx) for other, _ in peaks + troughs):
+            (peaks if sign > 0 else troughs).append((position, size))
+
     if symmetric:
         for found in (peaks, troughs):
             _add_mirrors(found, mirror, x[0], x[-1], 3 * dx)
@@ -228,7 +273,7 @@ def find(x, y, *, symmetric=False, threshold=5.0, max_features=20):
     )
 
 
-def offsets(x, y, *, symmetric=True, threshold=5.0):
+def offsets(x, y, *, symmetric=True, threshold=5.0, any_shape=False):
     """Finds how far the side features are from the central hole.
 
     The hole is taken to be the tallest trough. A pair of features the same distance
@@ -240,12 +285,14 @@ def offsets(x, y, *, symmetric=True, threshold=5.0):
         y: Signal at each position.
         symmetric: Average the two sides of the spectrum first, as in `find`.
         threshold: As in `find`.
+        any_shape: As in `find`, but off by default because a fit is better served by
+            Lorentzian features only.
 
     Returns:
         The distances in increasing order, in the units of x. Empty if no hole or no
         side features are found.
     """
-    peaks, troughs = find(x, y, symmetric=symmetric, threshold=threshold)
+    peaks, troughs = find(x, y, symmetric=symmetric, threshold=threshold, any_shape=any_shape)
     if not len(troughs):
         return np.array([])
     distances = np.sort(np.abs(np.r_[peaks, troughs[1:]] - troughs[0]))

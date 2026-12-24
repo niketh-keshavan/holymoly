@@ -1,7 +1,8 @@
 holymoly
 ========
 
-Finds peaks and dips in a spectrum, to use as starting guesses for a fit.
+Finds the peaks and dips in a spectrum, so you don't have to type fit guesses in
+by hand.
 
     pip install holymoly
 
@@ -11,18 +12,25 @@ import holymoly
 peaks, troughs = holymoly.find(x, y)
 ```
 
-You get back x positions, tallest first.
+Both are arrays of x positions, tallest first.
 
-For hole burning fits that want each side feature as a distance from the hole:
+If you're fitting a central hole with side holes and antiholes, `offsets` gives
+how far each side feature is from the hole. You can pass that in as `f_guess`.
 
 ```python
-f_guess = holymoly.offsets(x, y)  # mirrors the two sides by default
-# e.g. array([21.6, 43.5])
+f_guess = holymoly.offsets(x, y)  # e.g. array([21.6, 43.5])
 ```
 
-- `symmetric=True` if features come in mirror pairs, like holes and antiholes.
-  Helps with faint ones.
-- `threshold=4` to pick up weaker features (default 5), along with more junk.
+Options:
 
-It looks for Lorentzian shapes and expects evenly spaced x. It will miss things
-you can barely see, so plot the result the first time.
+- `threshold` (default 5): lower it to pick up weaker features. You'll get more
+  junk too.
+- `symmetric`: averages the two sides of the spectrum, which helps with faint
+  mirrored pairs. On by default in `offsets`, off in `find`.
+- `any_shape`: also report anything that clearly sticks out, Lorentzian or not.
+  On by default in `find`, off in `offsets`. When it's on you'll also get broad
+  humps and other background structure.
+
+x should be evenly spaced, apart from gaps between scan ranges. A feature cut off
+by the end of a scan can be missed, and so can one of two features that sit close
+together, so plot what you get before trusting it.

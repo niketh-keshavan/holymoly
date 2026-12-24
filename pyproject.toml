@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "holymoly"
-version = "0.1.2"
-description = "Find the positions of Lorentzian peaks and troughs in 1D spectra."
+version = "0.1.3"
+description = "Find the positions of peaks and troughs in 1D spectra."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy"]
