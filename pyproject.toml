@@ -1,0 +1,14 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "wheresmyhole"
+version = "0.1.0"
+description = "Find the positions of Lorentzian peaks and troughs in 1D spectra."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy"]
+
+[dependency-groups]
+dev = ["matplotlib", "pytest"]
