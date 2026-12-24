@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -9,6 +9,12 @@ description = "Find the positions of Lorentzian peaks and troughs in 1D spectra.
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy"]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Niketh Keshavan" }]
+
+[project.urls]
+Repository = "https://github.com/niketh-keshavan/wheresmyhole"
 
 [dependency-groups]
 dev = ["matplotlib", "pytest"]
