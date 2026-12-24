@@ -6,7 +6,7 @@ Finds peaks and dips in a spectrum, to use as starting guesses for a fit.
 Made for spectral hole burning in solids, where picking out holes and antiholes
 by hand for every scan gets old.
 
-    pip install git+https://github.com/niketh-keshavan/wheresmyhole
+    pip install wheresmyhole
 
 ```python
 import wheresmyhole
