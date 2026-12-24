@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "wheresmyhole"
+name = "holymoly"
 version = "0.1.2"
 description = "Find the positions of Lorentzian peaks and troughs in 1D spectra."
 readme = "README.md"
@@ -14,7 +14,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Niketh Keshavan" }]
 
 [project.urls]
-Repository = "https://github.com/niketh-keshavan/wheresmyhole"
+Repository = "https://github.com/niketh-keshavan/holymoly"
 
 [dependency-groups]
 dev = ["matplotlib", "pytest"]

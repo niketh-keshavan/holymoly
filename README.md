@@ -1,14 +1,14 @@
-wheresmyhole
-============
+holymoly
+========
 
 Finds peaks and dips in a spectrum, to use as starting guesses for a fit.
 
-    pip install wheresmyhole
+    pip install holymoly
 
 ```python
-import wheresmyhole
+import holymoly
 
-peaks, troughs = wheresmyhole.find(x, y)
+peaks, troughs = holymoly.find(x, y)
 ```
 
 You get back x positions, tallest first.
@@ -16,7 +16,7 @@ You get back x positions, tallest first.
 For hole burning fits that want each side feature as a distance from the hole:
 
 ```python
-f_guess = wheresmyhole.offsets(x, y)  # mirrors the two sides by default
+f_guess = holymoly.offsets(x, y)  # mirrors the two sides by default
 # e.g. array([21.6, 43.5])
 ```
 
