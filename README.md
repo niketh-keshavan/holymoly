@@ -16,6 +16,13 @@ peaks, troughs = wheresmyhole.find(x, y)
 
 You get back x positions, tallest first.
 
+For hole burning fits that want each side feature as a distance from the hole:
+
+```python
+f_guess = wheresmyhole.offsets(x, y)  # mirrors the two sides by default
+# e.g. array([21.6, 43.5])
+```
+
 - `symmetric=True` if features come in mirror pairs, like holes and antiholes.
   Helps with faint ones.
 - `threshold=4` to pick up weaker features (default 5), along with more junk.

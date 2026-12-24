@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "wheresmyhole"
-version = "0.1.1"
+version = "0.1.2"
 description = "Find the positions of Lorentzian peaks and troughs in 1D spectra."
 readme = "README.md"
 requires-python = ">=3.10"

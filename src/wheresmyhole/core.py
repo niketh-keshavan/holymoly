@@ -226,3 +226,32 @@ def find(x, y, *, symmetric=False, threshold=5.0, max_features=20):
     return Found(
         *(np.array([p for p, _ in sorted(f, key=lambda f: -f[1])]) for f in (peaks, troughs))
     )
+
+
+def offsets(x, y, *, symmetric=True, threshold=5.0):
+    """Finds how far the side features are from the central hole.
+
+    The hole is taken to be the tallest trough. A pair of features the same distance
+    to either side of it is listed once. The result can be passed as `f_guess` to a
+    fit of a hole with mirrored side holes and antiholes.
+
+    Args:
+        x: Sample positions, in any order, roughly evenly spaced.
+        y: Signal at each position.
+        symmetric: Average the two sides of the spectrum first, as in `find`.
+        threshold: As in `find`.
+
+    Returns:
+        The distances in increasing order, in the units of x. Empty if no hole or no
+        side features are found.
+    """
+    peaks, troughs = find(x, y, symmetric=symmetric, threshold=threshold)
+    if not len(troughs):
+        return np.array([])
+    distances = np.sort(np.abs(np.r_[peaks, troughs[1:]] - troughs[0]))
+    if not len(distances):
+        return distances
+    # The two members of a pair differ slightly, so average values that nearly agree.
+    tolerance = 3 * np.median(np.diff(np.unique(x)))
+    groups = np.split(distances, np.flatnonzero(np.diff(distances) > tolerance) + 1)
+    return np.array([group.mean() for group in groups])

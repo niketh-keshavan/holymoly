@@ -82,6 +82,21 @@ def test_symmetric_noise_alone_gives_almost_nothing():
     assert sum(len(np.concatenate(wheresmyhole.find(X, y, symmetric=True))) > 0 for y in spectra) <= 3
 
 
+@pytest.mark.parametrize("symmetric", [True, False])
+def test_offsets_lists_each_pair_once(symmetric):
+    y = 1000 - 500 * lorentzian(-5, 2)
+    y += 100 * (lorentzian(-26, 2.5) + lorentzian(16, 2.5))
+    y += -90 * (lorentzian(-45, 2.5) + lorentzian(35, 2.5))
+    y += np.random.default_rng(0).normal(0, 8, X.size)
+    assert wheresmyhole.offsets(X, y, symmetric=symmetric) == pytest.approx([21, 40], abs=0.5)
+
+
+def test_offsets_is_empty_without_a_hole_or_side_features():
+    noise = np.random.default_rng(0).normal(100, 5, X.size)
+    assert len(wheresmyhole.offsets(X, noise)) == 0
+    assert len(wheresmyhole.offsets(X, noise - 50 * lorentzian(0, 2))) == 0
+
+
 def test_order_of_samples_does_not_matter():
     y = spectrum(0)
     order = np.random.default_rng(2).permutation(X.size)
