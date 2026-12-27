@@ -22,6 +22,13 @@ class Found(NamedTuple):
     troughs: np.ndarray
 
 
+class Antiholes(NamedTuple):
+    """Offsets of side features from the central hole, increasing, and their signs."""
+
+    offsets: np.ndarray
+    signs: np.ndarray
+
+
 def _noise(y):
     """Estimates white noise from second differences, which cancel smooth structure."""
     second = np.diff(y, 2)
@@ -302,3 +309,64 @@ def offsets(x, y, *, symmetric=True, threshold=5.0, any_shape=False):
     tolerance = 3 * np.median(np.diff(np.unique(x)))
     groups = np.split(distances, np.flatnonzero(np.diff(distances) > tolerance) + 1)
     return np.array([group.mean() for group in groups])
+
+
+def antiholes(
+    x,
+    y,
+    *,
+    hole_window,
+    antihole_window,
+    hole_profile=None,
+    count=None,
+    threshold=5.0,
+    separation=2.0,
+):
+    """Finds the side features around a central hole, as offsets from it and signs.
+
+    The hole is the point in `hole_window` furthest from the median there. Side
+    features are the peaks and troughs that `find` reports in `antihole_window`
+    and further than `separation` from the hole. A peak has sign +1, a trough -1.
+
+    Args:
+        x: Sample positions, in any order, roughly evenly spaced.
+        y: Signal at each position.
+        hole_window: (low, high) around the central hole.
+        antihole_window: (low, high) holding the side features.
+        hole_profile: (x, y) of a second spectrum to take the hole from, such as
+            a binned or background-subtracted one. Defaults to the searched spectrum.
+        count: Keep only the strongest this many. None keeps all that are found.
+        threshold: As in `find`.
+        separation: Side features closer than this to the hole are left out.
+
+    Returns:
+        An `Antiholes` of offsets in increasing order and their signs, empty if no
+        side feature is found.
+    """
+    px, py = (x, y) if hole_profile is None else hole_profile
+    px = np.asarray(px, dtype=float)
+    py = np.asarray(py, dtype=float)
+    in_hole = (px >= hole_window[0]) & (px <= hole_window[1])
+    if not in_hole.any():
+        raise ValueError("hole_window has no samples.")
+    hole = py[in_hole]
+    f0 = px[in_hole][np.argmax(np.abs(hole - np.median(hole)))]
+
+    peaks, troughs = find(x, y, threshold=threshold)
+    found = [(f, 1) for f in peaks] + [(f, -1) for f in troughs]
+    found = [
+        (f, sign)
+        for f, sign in found
+        if antihole_window[0] <= f <= antihole_window[1] and abs(f - f0) > separation
+    ]
+    if count is not None and len(found) > count:
+        xs = np.asarray(x, dtype=float)
+        ys = np.asarray(y, dtype=float)
+        order = np.argsort(xs)
+        median = np.median(ys[(xs >= antihole_window[0]) & (xs <= antihole_window[1])])
+        found.sort(key=lambda item: -abs(np.interp(item[0], xs[order], ys[order]) - median))
+        found = found[:count]
+    found.sort()
+    return Antiholes(
+        np.array([f - f0 for f, _ in found]), np.array([sign for _, sign in found])
+    )

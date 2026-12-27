@@ -1,3 +1,3 @@
-from holymoly.core import Found, find, offsets
+from holymoly.core import Antiholes, Found, antiholes, find, offsets
 
-__all__ = ["Found", "find", "offsets"]
+__all__ = ["Antiholes", "Found", "antiholes", "find", "offsets"]
